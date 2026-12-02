@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cocina">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>Cocina</title>
+<style>
+:root{--bg:#f4f6f3;--card:#fff;--ink:#1d2523;--mute:#66726e;--line:#dde3df;--acc:#2f5d50;--acc-ink:#fff;--warn:#b57b00;--warnbg:#fbf1d6;--bad:#b3322b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+:root:not([data-theme=light]){color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121715;--card:#1b2320;--ink:#e8eeeb;--mute:#93a29c;--line:#2c3834;--acc:#6fb39e;--acc-ink:#0c1512;--warn:#e3b341;--warnbg:#3a3014;--bad:#ff8a80}}
+:root[data-theme=dark]{--bg:#121715;--card:#1b2320;--ink:#e8eeeb;--mute:#93a29c;--line:#2c3834;--acc:#6fb39e;--acc-ink:#0c1512;--warn:#e3b341;--warnbg:#3a3014;--bad:#ff8a80;color-scheme:dark}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 "Avenir Next",system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:26px;margin:4px 0 14px;letter-spacing:-.02em}h2{font-size:18px;margin:20px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.row{display:flex;gap:8px;align-items:center}.grow{flex:1;min-width:0}.mute{color:var(--mute);font-size:14px}
+.item{display:flex;gap:12px;align-items:center;cursor:pointer}
+.thumb{width:56px;height:56px;border-radius:10px;background:var(--line);object-fit:cover;flex:none;display:grid;place-items:center;font-size:24px}
+input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;min-height:46px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+button{font:inherit;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 16px;cursor:pointer}
+button.p{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:600}
+button.d{color:var(--bad)}button.s{min-height:38px;padding:0 12px}
+.fab{position:fixed;right:16px;bottom:calc(88px + env(safe-area-inset-bottom,0px));box-shadow:0 4px 14px rgba(0,0,0,.25)}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;border:0;background:none;min-height:54px;font-size:12px;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px;padding:0}
+nav button b{font-size:22px;font-weight:400}nav button.on{color:var(--acc);font-weight:700}
+.warn{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:14px;margin:10px 0}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--line)}.low{background:var(--warnbg);color:var(--warn)}
+.big{font-size:22px;font-weight:700}.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.line{display:grid;grid-template-columns:1fr 84px 76px 40px;gap:6px;margin-bottom:6px}
+.ok{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:99px;font-size:14px}
+</style></head><body><main id="app"></main><nav id="nav"></nav>
+<script>
+const U={g:['m',1],kg:['m',1000],ml:['v',1],l:['v',1000],un:['c',1]};
+const UN=Object.keys(U);
+let S={ing:[],rec:[],extra:[]},V={t:'rec'},D=null,SAVEERR=false;
+try{const r=localStorage.getItem('cocina_v1');if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0};
+const money=n=>'S/ '+n.toFixed(2);
+const fmt=n=>(Math.round(n*100)/100).toString();
+function save(){try{localStorage.setItem('cocina_v1',JSON.stringify(S));SAVEERR=false}catch(e){SAVEERR=true;toast('No se pudo guardar: memoria llena. Exporta un respaldo.')}}
+function toast(m){const d=document.createElement('div');d.className='ok';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+const ing=id=>S.ing.find(i=>i.id===id);
+const dim=u=>U[u][0];
+// valor base (g, ml, un) de qty+unidad
+const base=(q,u)=>q*U[u][1];
+function show(q,d){// muestra cantidad base en unidad legible
+  if(d==='m')return q>=1000?fmt(q/1000)+' kg':fmt(q)+' g';
+  if(d==='v')return q>=1000?fmt(q/1000)+' l':fmt(q)+' ml';return fmt(q)+' un'}
+function lineCost(l,f=1){const i=ing(l.ing);if(!i)return{err:'Ingrediente eliminado'};
+  if(dim(l.unit)!==i.dim)return{err:'Unidad incompatible con '+i.name+' (peso/volumen requieren densidad)'};
+  return{cost:base(l.qty*f,l.unit)*i.cpb}}
+function recCost(r,f=1){let t=0,errs=[];r.lines.forEach(l=>{const c=lineCost(l,f);if(c.err)errs.push(c.err);else t+=c.cost});return{t,errs}}
+const go=(t,p)=>{V={t,p};D=null;render();scrollTo(0,0)};
+function nav(){const T=[['rec','🍲','Recetas'],['ing','🥕','Insumos'],['buy','🛒','Compras'],['more','⚙️','Más']];
+  document.getElementById('nav').innerHTML=T.map(([k,i,n])=>`<button class="${V.t.startsWith(k)?'on':''}" onclick="go('${k}')"><b>${i}</b>${n}</button>`).join('')}
+function render(){nav();const a=document.getElementById('app');a.innerHTML=({rec:vRecs,recv:vRecView,rece:vRecEdit,ing:vIngs,inge:vIngEdit,buy:vBuy,more:vMore}[V.t])()}
+// ---------- Recetas
+function vRecs(){const q=(V.q||'').toLowerCase();const L=S.rec.filter(r=>r.name.toLowerCase().includes(q));
+  return `<h1>Recetas</h1><input placeholder="Buscar receta…" value="${esc(V.q||'')}" oninput="V.q=this.value;render();document.querySelector('input').focus()">
+  <div style="height:10px"></div>${L.map(r=>{const c=recCost(r);return `<div class="card item" onclick="go('recv','${r.id}')">${r.photo?`<img class="thumb" src="${r.photo}">`:'<div class="thumb">🍽️</div>'}<div class="grow"><b>${esc(r.name)}</b><div class="mute">${fmt(r.portions)} porciones · ${money(c.t/(r.portions||1))} c/u</div></div></div>`}).join('')||'<div class="card mute">Aún no tienes recetas. Toca “Nueva” para crear la primera.</div>'}
+  <button class="p fab" onclick="newRec()">+ Nueva</button>`}
+function newRec(){D={id:uid(),name:'',portions:1,lines:[],steps:'',photo:'',margin:70,isNew:true};V={t:'rece'};render()}
+function vRecEdit(){const r=D;if(!S.ing.length)return `<h1>Nueva receta</h1><div class="warn">Primero registra al menos un insumo para usarlo en la receta.</div><button class="p" onclick="go('inge')">Ir a insumos</button>`;
+  return `<h1>${r.isNew?'Nueva receta':'Editar receta'}</h1>
+  <label>Nombre</label><input value="${esc(r.name)}" oninput="D.name=this.value">
+  <label>Porciones que rinde</label><input inputmode="decimal" value="${r.portions}" oninput="D.portions=num(this.value)">
+  <label>Foto</label><input type="file" accept="image/*" capture="environment" onchange="pickPhoto(this)">${r.photo?`<img src="${r.photo}" style="width:100%;border-radius:12px;margin-top:8px">`:''}
+  <h2>Ingredientes</h2>${r.lines.map((l,i)=>`<div class="line"><select onchange="D.lines[${i}].ing=this.value">${S.ing.map(x=>`<option value="${x.id}" ${x.id===l.ing?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+  <input inputmode="decimal" value="${l.qty||''}" placeholder="Cant." oninput="D.lines[${i}].qty=num(this.value)">
+  <select onchange="D.lines[${i}].unit=this.value">${UN.map(u=>`<option ${u===l.unit?'selected':''}>${u}</option>`).join('')}</select>
+  <button class="d s" onclick="D.lines.splice(${i},1);render()">✕</button></div>`).join('')}
+  <button onclick="D.lines.push({ing:S.ing[0].id,qty:0,unit:ing(S.ing[0].id).dim==='v'?'ml':ing(S.ing[0].id).dim==='c'?'un':'g'});render()">+ Agregar ingrediente</button>
+  <label>Pasos (uno por línea)</label><textarea rows="6" oninput="D.steps=this.value">${esc(r.steps)}</textarea>
+  <label>Margen bruto objetivo (%)</label><input inputmode="decimal" value="${r.margin}" oninput="D.margin=num(this.value)">
+  <div class="row" style="margin-top:16px"><button onclick="go('rec')">Cancelar</button><button class="p grow" onclick="saveRec()">Guardar receta</button></div>`}
+function pickPhoto(el){const f=el.files[0];if(!f)return;const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,600/Math.max(im.width,im.height));c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);D.photo=c.toDataURL('image/jpeg',.7);render()};im.src=URL.createObjectURL(f)}
+function saveRec(){if(!D.name.trim())return toast('Escribe el nombre de la receta');if(!(D.portions>0))return toast('Las porciones deben ser mayores que 0');
+  if(D.lines.some(l=>!(l.qty>0)))return toast('Todas las cantidades deben ser mayores que 0');
+  const {isNew,...r}=D;const i=S.rec.findIndex(x=>x.id===r.id);if(i<0)S.rec.push(r);else S.rec[i]=r;save();toast('Receta guardada');go('recv',r.id)}
+function vRecView(){const r=S.rec.find(x=>x.id===V.p);if(!r)return vRecs();const n=V.n??r.portions,f=n/r.portions,c=recCost(r,f);
+  const price=c.t>0?c.t/(1-Math.min(r.margin,99)/100):0;
+  return `<button class="s" onclick="go('rec')">← Recetas</button><h1>${esc(r.name)}</h1>${r.photo?`<img src="${r.photo}" style="width:100%;border-radius:14px;margin-bottom:10px">`:''}
+  <div class="card"><label style="margin-top:0">Porciones a preparar (receta base: ${fmt(r.portions)})</label><input inputmode="decimal" value="${n}" oninput="V.n=num(this.value)||r.portions;render2()"></div>
+  <div class="warn">Estimación proporcional: sal, condimentos, tiempos y temperaturas pueden no escalar de forma lineal. Valida las cantidades antes de producir.</div>
+  <div class="card" id="calc">${calcHTML(r,f,c,price)}</div>
+  <h2>Preparación</h2><div class="card">${r.steps.trim()?r.steps.split('\n').filter(s=>s.trim()).map((s,i)=>`<p><b>${i+1}.</b> ${esc(s)}</p>`).join(''):'<span class="mute">Sin pasos registrados.</span>'}</div>
+  <div class="row"><button class="d" onclick="delRec('${r.id}')">Eliminar</button><button onclick="D={...JSON.parse(JSON.stringify(r))};V={t:'rece'};render()">Editar</button><button onclick="dupRec('${r.id}')">Duplicar</button></div>
+  <button class="p" style="width:100%;margin-top:10px" onclick="produce('${r.id}',${n})">Producir y descontar inventario</button>`}
+function calcHTML(r,f,c,price){return `<h2 style="margin-top:0">Ingredientes</h2>${r.lines.map(l=>{const i=ing(l.ing),b=base(l.qty*f,l.unit);return `<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(i?i.name:'(eliminado)')}</span><b>${show(b,dim(l.unit))}</b></div>`}).join('')}
+  ${c.errs.length?`<div class="warn">${[...new Set(c.errs)].map(esc).join('<br>')}</div>`:''}
+  <div class="g2" style="margin-top:12px"><div><div class="mute">Costo total</div><div class="big">${money(c.t)}</div></div><div><div class="mute">Costo por porción</div><div class="big">${money(c.t/(r.portions*f/r.portions||1))}</div></div>
+  <div><div class="mute">Precio sugerido (${r.margin}% margen)</div><div class="big">${money(price/(r.portions*f/r.portions||1))}</div></div><div><div class="mute">Ganancia por porción</div><div class="big">${money((price-c.t)/(f*r.portions/r.portions*r.portions/r.portions||1))}</div></div></div>`}
+function render2(){const r=S.rec.find(x=>x.id===V.p),f=V.n/r.portions,c=recCost(r,f);document.getElementById('calc').innerHTML=calcHTML(r,f,c,c.t>0?c.t/(1-Math.min(r.margin,99)/100):0)}
+function delRec(id){if(confirm('¿Eliminar esta receta? No se puede deshacer.')){S.rec=S.rec.filter(r=>r.id!==id);save();go('rec')}}
+function dupRec(id){const r=JSON.parse(JSON.stringify(S.rec.find(x=>x.id===id)));r.id=uid();r.name+=' (copia)';S.rec.push(r);save();toast('Receta duplicada');go('recv',r.id)}
+function produce(id,n){const r=S.rec.find(x=>x.id===id),f=n/r.portions,need={};
+  for(const l of r.lines){const i=ing(l.ing);if(!i||dim(l.unit)!==i.dim)return toast('Revisa las unidades de la receta');need[i.id]=(need[i.id]||0)+base(l.qty*f,l.unit)}
+  const neg=Object.keys(need).filter(k=>ing(k).stock<need[k]-1e-9);
+  if(neg.length&&!confirm('Stock insuficiente de: '+neg.map(k=>ing(k).name).join(', ')+'.\nEl inventario quedaría negativo. ¿Continuar de todos modos?'))return;
+  if(!confirm(`Se descontará del inventario lo usado para ${fmt(n)} porciones. ¿Confirmas que se produjo?`))return;
+  Object.keys(need).forEach(k=>ing(k).stock-=need[k]);save();toast('Producción registrada');render()}
+// ---------- Insumos
+function vIngs(){const q=(V.q||'').toLowerCase();const L=S.ing.filter(i=>i.name.toLowerCase().includes(q));
+  return `<h1>Insumos</h1><input placeholder="Buscar insumo…" value="${esc(V.q||'')}" oninput="V.q=this.value;render();document.querySelector('input').focus()"><div style="height:10px"></div>
+  ${L.map(i=>`<div class="card item" onclick="editIng('${i.id}')"><div class="grow"><b>${esc(i.name)}</b><div class="mute">${money(i.cpb*(i.dim==='c'?1:1000))} por ${i.dim==='m'?'kg':i.dim==='v'?'litro':'unidad'}</div></div><div style="text-align:right"><b>${show(i.stock,i.dim)}</b>${i.stock<=i.min?'<div><span class="tag low">Stock bajo</span></div>':''}</div></div>`).join('')||'<div class="card mute">Registra tus insumos con su precio de compra para calcular costos.</div>'}
+  <button class="p fab" onclick="editIng()">+ Nuevo</button>`}
+function editIng(id){const i=id?ing(id):null;D=i?{id:i.id,name:i.name,price:i.price,pq:i.pq,pu:i.pu,stock:i.stock/U[i.pu][1],min:i.min/U[i.pu][1],isNew:false}:{id:uid(),name:'',price:0,pq:1,pu:'kg',stock:0,min:0,isNew:true};V={t:'inge'};render()}
+function vIngEdit(){const d=D;return `<h1>${d.isNew?'Nuevo insumo':'Editar insumo'}</h1>
+  <label>Nombre</label><input value="${esc(d.name)}" oninput="D.name=this.value">
+  <label>¿Cuánto pagaste?</label><div class="g2"><input inputmode="decimal" value="${d.price||''}" placeholder="Precio S/" oninput="D.price=num(this.value)"><div class="row"><input inputmode="decimal" value="${d.pq}" oninput="D.pq=num(this.value)"><select style="width:90px" onchange="D.pu=this.value;render()">${UN.map(u=>`<option ${u===d.pu?'selected':''}>${u}</option>`).join('')}</select></div></div>
+  <div class="mute" style="margin-top:6px">Ejemplo: saco de 50 kg a S/ 140 → precio 140, cantidad 50, unidad kg.</div>
+  <label>Stock actual (en ${d.pu})</label><input inputmode="decimal" value="${d.stock}" oninput="D.stock=num(this.value)">
+  <label>Stock mínimo (en ${d.pu})</label><input inputmode="decimal" value="${d.min}" oninput="D.min=num(this.value)">
+  <div class="row" style="margin-top:16px">${d.isNew?'':'<button class="d" onclick="delIng()">Eliminar</button>'}<button onclick="go(\'ing\')">Cancelar</button><button class="p grow" onclick="saveIng()">Guardar</button></div>`}
+function saveIng(){const d=D;if(!d.name.trim())return toast('Escribe el nombre');if(!(d.price>=0)||!(d.pq>0))return toast('Revisa precio y cantidad');
+  if(S.ing.some(i=>i.id!==d.id&&i.name.toLowerCase()===d.name.trim().toLowerCase()))return toast('Ya existe un insumo con ese nombre');
+  const o={id:d.id,name:d.name.trim(),price:d.price,pq:d.pq,pu:d.pu,dim:dim(d.pu),cpb:d.price/(d.pq*U[d.pu][1]),stock:d.stock*U[d.pu][1],min:d.min*U[d.pu][1]};
+  const k=S.ing.findIndex(i=>i.id===d.id);if(k<0)S.ing.push(o);else S.ing[k]=o;save();toast('Insumo guardado');go('ing')}
+function delIng(){const used=S.rec.some(r=>r.lines.some(l=>l.ing===D.id));if(used)return toast('Está en una receta; quítalo de ahí primero');
+  if(confirm('¿Eliminar este insumo?')){S.ing=S.ing.filter(i=>i.id!==D.id);save();go('ing')}}
+// ---------- Compras
+function vBuy(){const low=S.ing.filter(i=>i.stock<i.min);
+  return `<h1>Compras</h1><h2 style="margin-top:0">Stock bajo</h2>${low.map(i=>`<div class="card"><div class="row"><div class="grow"><b>${esc(i.name)}</b><div class="mute">Tienes ${show(i.stock,i.dim)} · mínimo ${show(i.min,i.dim)}<br>Faltan ${show(i.min-i.stock,i.dim)} para el mínimo</div></div></div>
+  <div class="row" style="margin-top:8px"><input id="b${i.id}" inputmode="decimal" placeholder="Cantidad comprada (${i.pu})"><button class="p" onclick="bought('${i.id}')">Ingresar</button></div></div>`).join('')||'<div class="card mute">Todo en orden: ningún insumo está bajo su mínimo.</div>'}
+  <h2>Lista manual</h2>${S.extra.map((x,k)=>`<div class="card row"><input type="checkbox" style="width:26px;min-height:26px" ${x.done?'checked':''} onchange="S.extra[${k}].done=this.checked;save();render()"><span class="grow" style="${x.done?'text-decoration:line-through;color:var(--mute)':''}">${esc(x.t)}</span><button class="d s" onclick="S.extra.splice(${k},1);save();render()">✕</button></div>`).join('')}
+  <div class="row"><input id="nx" placeholder="Agregar a la lista…"><button class="p" onclick="addExtra()">Agregar</button></div>`}
+function bought(id){const i=ing(id),q=num(document.getElementById('b'+id).value);if(!(q>0))return toast('Escribe la cantidad comprada');i.stock+=q*U[i.pu][1];save();toast('Stock actualizado');render()}
+function addExtra(){const t=document.getElementById('nx').value.trim();if(!t)return;S.extra.push({t,done:false});save();render()}
+// ---------- Más
+function vMore(){return `<h1>Más</h1><div class="card"><b>Respaldo</b><p class="mute">Tus datos se guardan solo en este teléfono. Descarga un respaldo con frecuencia.</p>
+  <button class="p" style="width:100%" onclick="exp()">Descargar respaldo (JSON)</button><label>Restaurar desde respaldo</label><input type="file" accept="application/json" onchange="imp(this)"></div>
+  <div class="card"><b>Resumen</b><p class="mute">${S.rec.length} recetas · ${S.ing.length} insumos · ${S.ing.filter(i=>i.stock<i.min).length} con stock bajo</p></div>
+  <div class="card"><b>Instalar en el iPhone</b><p class="mute">En Safari toca Compartir → “Agregar a pantalla de inicio”.</p></div>`}
+function exp(){try{const b=new Blob([JSON.stringify(S)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='respaldo-cocina-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove()}catch(e){navigator.clipboard&&navigator.clipboard.writeText(JSON.stringify(S));toast('Respaldo copiado al portapapeles')}}
+function imp(el){const f=el.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);if(!Array.isArray(j.ing)||!Array.isArray(j.rec))throw 0;if(confirm('Esto reemplazará los datos actuales. ¿Continuar?')){S=Object.assign({ing:[],rec:[],extra:[]},j);save();toast('Respaldo restaurado');go('rec')}}catch(e){toast('Archivo de respaldo no válido')}};r.readAsText(f)}
+render();
+</script></body></html>
